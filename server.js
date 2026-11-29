@@ -47,15 +47,15 @@ const SHOW_REASONING =
 
 const DEFAULT_KIMI_REASONING =
   process.env.KIMI_REASONING_EFFORT ||
-  "low";
+  "high";
 
 const DEFAULT_MUSE_REASONING =
   process.env.MUSE_REASONING_EFFORT ||
-  "low";
+  "high";
 
 const DEFAULT_GLM_REASONING =
   process.env.GLM_REASONING_EFFORT ||
-  "low";
+  "high";
 
 const DEFAULT_GEMMA_THINKING =
   String(

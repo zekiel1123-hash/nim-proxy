@@ -55,7 +55,7 @@ const DEFAULT_MUSE_REASONING =
 
 const DEFAULT_GLM_REASONING =
   process.env.GLM_REASONING_EFFORT ||
-  "max";
+  "high";
 
 const DEFAULT_GEMMA_THINKING =
   String(

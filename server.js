@@ -90,7 +90,7 @@ const MODELS = {
 
     contextWindow: 131072,
     maxTokens: 131072,
-    defaultMaxTokens: 2048,
+    defaultMaxTokens: 8192,
 
     temperature: 0.95,
     top_p: 1.0,
@@ -188,7 +188,7 @@ const MODELS = {
 
     contextWindow: 1048576,
     maxTokens: 1048576,
-    defaultMaxTokens: 4096,
+    defaultMaxTokens: 8192,
 
     temperature: 0.5,
     top_p: 1.0,
@@ -227,7 +227,7 @@ const MODELS = {
     },
 
     contextWindow: 1048576,
-    defaultMaxTokens: 1024,
+    defaultMaxTokens: 8192,
 
     temperature: 0.5,
     top_p: 1.0,
@@ -271,7 +271,7 @@ const MODELS = {
 
     contextWindow: 262144,
     maxTokens: 32768,
-    defaultMaxTokens: 4096,
+    defaultMaxTokens: 8192,
 
     temperature: 1.0,
     top_p: 0.95,

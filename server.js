@@ -4,11 +4,9 @@
 //
 // CURRENT MODELS
 //
-// muse-glimmer-30b       -> meta/muse-glimmer-30b
 // kimi-k3.1-pro          -> moonshotai/kimi-k3.1-pro
 // step-5-preview        -> stepfun-ai/step-5-preview
 // glm-5-3-flash         -> z-ai/glm-5.3-flash
-// gemma-4-31b-it        -> google/gemma-4-31b-it
 //
 // FALLBACK
 //
@@ -49,78 +47,22 @@ const DEFAULT_KIMI_REASONING =
   process.env.KIMI_REASONING_EFFORT ||
   "high";
 
-const DEFAULT_MUSE_REASONING =
-  process.env.MUSE_REASONING_EFFORT ||
-  "high";
-
 const DEFAULT_GLM_REASONING =
   process.env.GLM_REASONING_EFFORT ||
   "high";
-
-const DEFAULT_GEMMA_THINKING =
-  String(
-    process.env.GEMMA_ENABLE_THINKING || "true"
-  ).toLowerCase() === "true";
 
 // ============================================================
 // FALLBACK
 // ============================================================
 
 const FALLBACK_MODEL =
-  "muse-glimmer-30b";
+  "kimi-k3.1-pro";
 
 // ============================================================
 // MODEL DEFINITIONS
 // ============================================================
 
 const MODELS = {
-  // ==========================================================
-  // META - MUSE GLIMMER 30B
-  // ==========================================================
-
-  "muse-glimmer-30b": {
-    id: "muse-glimmer-30b",
-    upstream: "meta/muse-glimmer-30b",
-    owner: "meta",
-
-    modalities: {
-      image: true,
-      video: false
-    },
-
-    contextWindow: 131072,
-    maxTokens: 131072,
-    defaultMaxTokens: 8192,
-
-    temperature: 0.95,
-    top_p: 1.0,
-
-    reasoning: {
-      type: "reasoning_effort",
-      allowed: [
-        "none",
-        "minimal",
-        "low",
-        "medium",
-        "high",
-        "max"
-      ],
-      default: DEFAULT_MUSE_REASONING
-    },
-
-    supports: {
-      temperature: true,
-      top_p: true,
-      presence_penalty: true,
-      frequency_penalty: true,
-      seed: true,
-      tools: true,
-      stream_options: false,
-      stop: true,
-      chat_template_kwargs: true
-    }
-  },
-
   // ==========================================================
   // MOONSHOT AI - KIMI K3.1 PRO
   // ==========================================================
@@ -188,7 +130,7 @@ const MODELS = {
 
     contextWindow: 1048576,
     maxTokens: 1048576,
-    defaultMaxTokens: 8192,
+    defaultMaxTokens: 8196,
 
     temperature: 0.5,
     top_p: 1.0,
@@ -240,45 +182,6 @@ const MODELS = {
         "max"
       ],
       default: DEFAULT_GLM_REASONING
-    },
-
-    supports: {
-      temperature: true,
-      top_p: true,
-      presence_penalty: false,
-      frequency_penalty: false,
-      seed: false,
-      tools: true,
-      stream_options: false,
-      stop: false,
-      chat_template_kwargs: true
-    }
-  },
-
-  // ==========================================================
-  // GOOGLE - GEMMA 4 31B IT
-  // ==========================================================
-
-  "gemma-4-31b-it": {
-    id: "gemma-4-31b-it",
-    upstream: "google/gemma-4-31b-it",
-    owner: "google",
-
-    modalities: {
-      image: true,
-      video: false
-    },
-
-    contextWindow: 262144,
-    maxTokens: 32768,
-    defaultMaxTokens: 8192,
-
-    temperature: 1.0,
-    top_p: 0.95,
-
-    reasoning: {
-      type: "chat_template_thinking",
-      default: DEFAULT_GEMMA_THINKING
     },
 
     supports: {

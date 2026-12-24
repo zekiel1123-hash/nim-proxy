@@ -63,17 +63,11 @@ const FALLBACK_MODEL =
 // ============================================================
 
 const MODELS = {
-  // ==========================================================
-  // MOONSHOT AI - KIMI K3.1 PRO
-  // ==========================================================
-
   "kimi-k3.1-pro": {
     id: "kimi-k3.1-pro",
     upstream: "moonshotai/kimi-k3.1-pro",
     owner: "moonshotai",
 
-    // The published NVIDIA chat endpoint documents image parts but
-    // does not document a video_url message part for this route.
     modalities: {
       image: true,
       video: false
@@ -96,9 +90,6 @@ const MODELS = {
       default: DEFAULT_KIMI_REASONING
     },
 
-    // The NVIDIA model page currently says this hosted endpoint is
-    // preview/playground-only, not open for programmatic API calls.
-    // Do not silently substitute Muse if NVIDIA rejects a Kimi request.
     fallbackOnError: false,
 
     supports: {
@@ -113,10 +104,6 @@ const MODELS = {
       chat_template_kwargs: false
     }
   },
-
-  // ==========================================================
-  // STEPFUN AI - STEP 5 PREVIEW
-  // ==========================================================
 
   "step-5-preview": {
     id: "step-5-preview",
@@ -135,8 +122,6 @@ const MODELS = {
     temperature: 0.5,
     top_p: 1.0,
 
-    // Step 5 Preview reasoning is enabled by the checkpoint.
-    // NVIDIA specifically says not to set enable_thinking=false.
     reasoning: {
       type: "always_on"
     },
@@ -153,10 +138,6 @@ const MODELS = {
       chat_template_kwargs: true
     }
   },
-
-  // ==========================================================
-  // Z.AI - GLM 5.3 FLASH
-  // ==========================================================
 
   "glm-5-3-flash": {
     id: "glm-5-3-flash",
@@ -258,6 +239,31 @@ function getModel(modelName) {
   }
 
   return null;
+}
+
+// ============================================================
+// FULL REQUEST LOGGING
+// ============================================================
+
+function logFullRequest(label, requestBody) {
+  console.log("");
+  console.log("============================================================");
+  console.log(`[${label}]`);
+  console.log("============================================================");
+
+  try {
+    console.log(
+      JSON.stringify(requestBody, null, 2)
+    );
+  } catch (error) {
+    console.error(
+      `[${label}] Could not serialize request body:`,
+      error.message
+    );
+  }
+
+  console.log("============================================================");
+  console.log("");
 }
 
 // ============================================================
@@ -498,10 +504,6 @@ function buildNvidiaRequest(
     stream: true
   };
 
-  // ==========================================================
-  // TEMPERATURE
-  // ==========================================================
-
   if (model.supports.temperature) {
     if (body.temperature !== undefined) {
       request.temperature =
@@ -512,10 +514,6 @@ function buildNvidiaRequest(
     }
   }
 
-  // ==========================================================
-  // TOP P
-  // ==========================================================
-
   if (model.supports.top_p) {
     if (body.top_p !== undefined) {
       request.top_p =
@@ -525,10 +523,6 @@ function buildNvidiaRequest(
         model.top_p;
     }
   }
-
-  // ==========================================================
-  // MAX TOKENS
-  // ==========================================================
 
   let requestedMaxTokens =
     body.max_tokens;
@@ -560,20 +554,12 @@ function buildNvidiaRequest(
       requestedMaxTokens;
   }
 
-  // ==========================================================
-  // REASONING EFFORT
-  // ==========================================================
-
   if (
     model.reasoning.type === "reasoning_effort"
   ) {
     request.reasoning_effort =
       getReasoningEffort(body, model);
   }
-
-  // ==========================================================
-  // CHAT TEMPLATE THINKING
-  // ==========================================================
 
   if (
     model.reasoning.type === "chat_template_thinking"
@@ -583,13 +569,6 @@ function buildNvidiaRequest(
         model.reasoning.default
     };
   }
-
-  // ==========================================================
-  // STEP 5 REASONING
-  // ==========================================================
-
-  // Step 5 Preview has always-on reasoning.
-  // Do not send enable_thinking=false.
 
   if (
     model.reasoning.type === "always_on" &&
@@ -603,10 +582,6 @@ function buildNvidiaRequest(
     }
   }
 
-  // ==========================================================
-  // CUSTOM CHAT TEMPLATE PARAMETERS
-  // ==========================================================
-
   if (
     model.supports.chat_template_kwargs &&
     body.chat_template_kwargs &&
@@ -618,10 +593,6 @@ function buildNvidiaRequest(
     };
   }
 
-  // ==========================================================
-  // SEED
-  // ==========================================================
-
   if (
     model.supports.seed &&
     body.seed !== undefined
@@ -629,10 +600,6 @@ function buildNvidiaRequest(
     request.seed =
       body.seed;
   }
-
-  // ==========================================================
-  // TOOLS
-  // ==========================================================
 
   if (
     model.supports.tools &&
@@ -643,10 +610,6 @@ function buildNvidiaRequest(
       body.tools;
   }
 
-  // ==========================================================
-  // TOOL CHOICE
-  // ==========================================================
-
   if (
     model.supports.tools &&
     body.tool_choice !== undefined
@@ -654,10 +617,6 @@ function buildNvidiaRequest(
     request.tool_choice =
       body.tool_choice;
   }
-
-  // ==========================================================
-  // STOP
-  // ==========================================================
 
   if (
     model.supports.stop &&
@@ -667,10 +626,6 @@ function buildNvidiaRequest(
       body.stop;
   }
 
-  // ==========================================================
-  // PRESENCE PENALTY
-  // ==========================================================
-
   if (
     model.supports.presence_penalty &&
     body.presence_penalty !== undefined
@@ -679,10 +634,6 @@ function buildNvidiaRequest(
       body.presence_penalty;
   }
 
-  // ==========================================================
-  // FREQUENCY PENALTY
-  // ==========================================================
-
   if (
     model.supports.frequency_penalty &&
     body.frequency_penalty !== undefined
@@ -690,10 +641,6 @@ function buildNvidiaRequest(
     request.frequency_penalty =
       body.frequency_penalty;
   }
-
-  // ==========================================================
-  // STREAM OPTIONS
-  // ==========================================================
 
   if (
     model.supports.stream_options &&
@@ -759,6 +706,15 @@ app.post(
   ) => {
     const body =
       req.body || {};
+
+    // ========================================================
+    // LOG COMPLETE INCOMING CLIENT REQUEST
+    // ========================================================
+
+    logFullRequest(
+      "Incoming Client Request",
+      body
+    );
 
     // ========================================================
     // STREAMING ONLY
@@ -851,6 +807,15 @@ app.post(
         selectedModel
       );
 
+    // ========================================================
+    // LOG COMPLETE OUTGOING NVIDIA REQUEST
+    // ========================================================
+
+    logFullRequest(
+      "Outgoing NVIDIA Request",
+      primaryRequest
+    );
+
     console.log(
       `[Request] ${selectedModel.id} -> ` +
       `${selectedModel.upstream} ` +
@@ -931,6 +896,11 @@ app.post(
               },
               fallbackModel
             );
+
+          logFullRequest(
+            "Outgoing NVIDIA Fallback Request",
+            fallbackRequest
+          );
 
           upstreamResponse =
             await axios.post(
@@ -1066,6 +1036,11 @@ app.post(
               },
               fallbackModel
             );
+
+          logFullRequest(
+            "Outgoing NVIDIA Fallback Request",
+            fallbackRequest
+          );
 
           const fallbackResponse =
             await axios.post(

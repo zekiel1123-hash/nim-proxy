@@ -1,21 +1,22 @@
 // ============================================================
-// NVIDIA NIM -> OpenAI-Compatible Proxy
+// NVIDIA NIM -> OpenAI-Compatible Streaming Proxy
 // ============================================================
 //
-// CURRENT NVIDIA MODELS
+// CURRENT MODELS
 //
 // kimi-k3.1-pro          -> moonshotai/kimi-k3.1-pro
 // step-5-preview        -> stepfun-ai/step-5-preview
 // glm-5-3-flash         -> z-ai/glm-5.3-flash
-//
-// LOCAL MODEL
-//
-// screening             -> Always returns "ok"
+// screening             -> local screening model
 //
 // FALLBACK
 //
-// kimi-k3.1-pro
+// muse-glimmer-30b
 //
+// Note: NVIDIA currently marks the Kimi K3.1 Pro hosted endpoint as
+// preview/playground-only and not available for programmatic API access.
+// The model is registered here, but NVIDIA may reject live API requests.
+
 // ============================================================
 
 const express = require("express");
@@ -63,13 +64,13 @@ const FALLBACK_MODEL =
 // ============================================================
 
 const MODELS = {
-
   // ==========================================================
   // LOCAL SCREENING MODEL
   // ==========================================================
 
   "screening": {
     id: "screening",
+    upstream: "local",
     owner: "local",
     local: true
   },
@@ -83,6 +84,8 @@ const MODELS = {
     upstream: "moonshotai/kimi-k3.1-pro",
     owner: "moonshotai",
 
+    // The published NVIDIA chat endpoint documents image parts but
+    // does not document a video_url message part for this route.
     modalities: {
       image: true,
       video: false
@@ -105,6 +108,9 @@ const MODELS = {
       default: DEFAULT_KIMI_REASONING
     },
 
+    // The NVIDIA model page currently says this hosted endpoint is
+    // preview/playground-only, not open for programmatic API calls.
+    // Do not silently substitute Muse if NVIDIA rejects a Kimi request.
     fallbackOnError: false,
 
     supports: {
@@ -141,6 +147,8 @@ const MODELS = {
     temperature: 0.5,
     top_p: 1.0,
 
+    // Step 5 Preview reasoning is enabled by the checkpoint.
+    // NVIDIA specifically says not to set enable_thinking=false.
     reasoning: {
       type: "always_on"
     },
@@ -342,169 +350,6 @@ function sendOpenAIError(
         code: null
       }
     });
-}
-
-// ============================================================
-// LOCAL SCREENING RESPONSE
-// ============================================================
-
-function sendScreeningResponse(
-  req,
-  res,
-  body
-) {
-  const responseId =
-    `chatcmpl-screening-${Date.now()}`;
-
-  const created =
-    Math.floor(Date.now() / 1000);
-
-  // ==========================================================
-  // NON-STREAMING RESPONSE
-  // ==========================================================
-
-  if (body.stream !== true) {
-    return res
-      .status(200)
-      .json({
-        id: responseId,
-        object: "chat.completion",
-        created,
-        model: "screening",
-
-        choices: [
-          {
-            index: 0,
-
-            message: {
-              role: "assistant",
-              content: "ok"
-            },
-
-            finish_reason: "stop"
-          }
-        ],
-
-        usage: {
-          prompt_tokens: 0,
-          completion_tokens: 1,
-          total_tokens: 1
-        }
-      });
-  }
-
-  // ==========================================================
-  // STREAMING RESPONSE
-  // ==========================================================
-
-  res.status(200);
-
-  res.setHeader(
-    "Content-Type",
-    "text/event-stream; charset=utf-8"
-  );
-
-  res.setHeader(
-    "Cache-Control",
-    "no-cache, no-transform"
-  );
-
-  res.setHeader(
-    "Connection",
-    "keep-alive"
-  );
-
-  res.setHeader(
-    "X-Accel-Buffering",
-    "no"
-  );
-
-  if (typeof res.flushHeaders === "function") {
-    res.flushHeaders();
-  }
-
-  // ==========================================================
-  // STREAM CHUNK 1 - ASSISTANT ROLE
-  // ==========================================================
-
-  res.write(
-    `data: ${JSON.stringify({
-      id: responseId,
-      object: "chat.completion.chunk",
-      created,
-      model: "screening",
-
-      choices: [
-        {
-          index: 0,
-
-          delta: {
-            role: "assistant"
-          },
-
-          finish_reason: null
-        }
-      ]
-    })}\n\n`
-  );
-
-  // ==========================================================
-  // STREAM CHUNK 2 - CONTENT
-  // ==========================================================
-
-  res.write(
-    `data: ${JSON.stringify({
-      id: responseId,
-      object: "chat.completion.chunk",
-      created,
-      model: "screening",
-
-      choices: [
-        {
-          index: 0,
-
-          delta: {
-            content: "ok"
-          },
-
-          finish_reason: null
-        }
-      ]
-    })}\n\n`
-  );
-
-  // ==========================================================
-  // STREAM CHUNK 3 - FINISH
-  // ==========================================================
-
-  res.write(
-    `data: ${JSON.stringify({
-      id: responseId,
-      object: "chat.completion.chunk",
-      created,
-      model: "screening",
-
-      choices: [
-        {
-          index: 0,
-
-          delta: {},
-
-          finish_reason: "stop"
-        }
-      ]
-    })}\n\n`
-  );
-
-  // ==========================================================
-  // STREAM COMPLETE
-  // ==========================================================
-
-  res.write(
-    "data: [DONE]\n\n"
-  );
-
-  return res.end();
 }
 
 // ============================================================
@@ -757,6 +602,9 @@ function buildNvidiaRequest(
   // STEP 5 REASONING
   // ==========================================================
 
+  // Step 5 Preview has always-on reasoning.
+  // Do not send enable_thinking=false.
+
   if (
     model.reasoning.type === "always_on" &&
     model.supports.chat_template_kwargs
@@ -873,6 +721,127 @@ function buildNvidiaRequest(
 }
 
 // ============================================================
+// LOCAL SCREENING RESPONSE
+// ============================================================
+
+function sendScreeningResponse(req, res, body) {
+  const completionId =
+    `chatcmpl-screening-${Date.now()}`;
+
+  const created =
+    Math.floor(Date.now() / 1000);
+
+  // ==========================================================
+  // NON-STREAMING RESPONSE
+  // ==========================================================
+
+  if (body.stream !== true) {
+    return res.json({
+      id: completionId,
+      object: "chat.completion",
+      created,
+      model: "screening",
+      choices: [
+        {
+          index: 0,
+          message: {
+            role: "assistant",
+            content: "ok"
+          },
+          finish_reason: "stop"
+        }
+      ]
+    });
+  }
+
+  // ==========================================================
+  // STREAMING RESPONSE
+  // ==========================================================
+
+  res.status(200);
+
+  res.setHeader(
+    "Content-Type",
+    "text/event-stream; charset=utf-8"
+  );
+
+  res.setHeader(
+    "Cache-Control",
+    "no-cache, no-transform"
+  );
+
+  res.setHeader(
+    "Connection",
+    "keep-alive"
+  );
+
+  res.setHeader(
+    "X-Accel-Buffering",
+    "no"
+  );
+
+  if (typeof res.flushHeaders === "function") {
+    res.flushHeaders();
+  }
+
+  const chunks = [
+    {
+      id: completionId,
+      object: "chat.completion.chunk",
+      created,
+      model: "screening",
+      choices: [
+        {
+          index: 0,
+          delta: {
+            role: "assistant"
+          },
+          finish_reason: null
+        }
+      ]
+    },
+    {
+      id: completionId,
+      object: "chat.completion.chunk",
+      created,
+      model: "screening",
+      choices: [
+        {
+          index: 0,
+          delta: {
+            content: "ok"
+          },
+          finish_reason: null
+        }
+      ]
+    },
+    {
+      id: completionId,
+      object: "chat.completion.chunk",
+      created,
+      model: "screening",
+      choices: [
+        {
+          index: 0,
+          delta: {},
+          finish_reason: "stop"
+        }
+      ]
+    }
+  ];
+
+  for (const chunk of chunks) {
+    res.write(
+      `data: ${JSON.stringify(chunk)}\n\n`
+    );
+  }
+
+  res.write("data: [DONE]\n\n");
+
+  return res.end();
+}
+
+// ============================================================
 // GET MODELS
 // ============================================================
 
@@ -914,7 +883,7 @@ app.get(
 );
 
 // ============================================================
-// CHAT COMPLETIONS
+// STREAMING CHAT COMPLETIONS
 // ============================================================
 
 app.post(
@@ -927,15 +896,11 @@ app.post(
       req.body || {};
 
     // ========================================================
-    // SELECT MODEL
+    // LOCAL SCREENING MODEL
     // ========================================================
 
     const requestedModel =
       body.model;
-
-    // ========================================================
-    // SCREENING MODEL - LOCAL RESPONSE
-    // ========================================================
 
     if (
       requestedModel === "screening" ||
@@ -953,8 +918,31 @@ app.post(
         );
       }
 
+      // Log the complete screening request.
+      // Authorization headers and API keys are not included.
+
       console.log(
-        "[Local Model] screening -> ok"
+        "\n=================================================="
+      );
+
+      console.log(
+        "[SCREENING REQUEST]"
+      );
+
+      console.log(
+        JSON.stringify(
+          {
+            timestamp: new Date().toISOString(),
+            model: "screening",
+            request: body
+          },
+          null,
+          2
+        )
+      );
+
+      console.log(
+        "==================================================\n"
       );
 
       return sendScreeningResponse(
@@ -965,7 +953,7 @@ app.post(
     }
 
     // ========================================================
-    // STREAMING ONLY FOR NVIDIA MODELS
+    // STREAMING ONLY
     // ========================================================
 
     if (body.stream !== true) {
@@ -994,7 +982,7 @@ app.post(
     }
 
     // ========================================================
-    // SELECT NVIDIA MODEL
+    // SELECT MODEL
     // ========================================================
 
     let selectedModel =
@@ -1004,7 +992,7 @@ app.post(
     // UNKNOWN MODEL -> FALLBACK
     // ========================================================
 
-    if (!selectedModel || selectedModel.local) {
+    if (!selectedModel) {
       console.warn(
         `[Fallback] Unknown model "${requestedModel}". ` +
         `Using "${FALLBACK_MODEL}".`
@@ -1704,11 +1692,7 @@ app.listen(
     );
 
     console.log(
-      "NVIDIA streaming: REQUIRED"
-    );
-
-    console.log(
-      "Screening model: LOCAL (returns ok)"
+      "Streaming: REQUIRED (except local screening)"
     );
 
     console.log(
@@ -1732,15 +1716,9 @@ app.listen(
     );
 
     for (const model of Object.values(MODELS)) {
-      if (model.local) {
-        console.log(
-          `  ${model.id} -> LOCAL`
-        );
-      } else {
-        console.log(
-          `  ${model.id} -> ${model.upstream}`
-        );
-      }
+      console.log(
+        `  ${model.id} -> ${model.upstream}`
+      );
     }
 
     console.log(
